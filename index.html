@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pizzeria le Frazioni</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Nunito', sans-serif;
+            background-color: #fef3c7; /* Un amarillo pálido como fondo de pizzería */
+            background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23fde68a' fill-opacity='0.4'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+        }
+        h1, h2, h3, .button {
+            font-family: 'Fredoka One', cursive;
+        }
+        canvas {
+            touch-action: none;
+        }
+        .button {
+            transition: all 0.2s ease-in-out;
+        }
+        .button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        }
+        .button:active {
+            transform: translateY(0px);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+        .modal {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-content {
+            animation: pop-in 0.3s ease-out;
+        }
+        @keyframes pop-in {
+            0% { transform: scale(0.5); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen">
+
+    <div id="game-container" class="w-full max-w-7xl mx-auto p-4 md:p-6">
+
+        <!-- Pantalla de Inicio -->
+        <div id="start-screen" class="text-center">
+            <h1 class="text-6xl md:text-8xl text-red-600 drop-shadow-lg mb-4">Pizzeria le Frazioni</h1>
+            <p class="text-xl md:text-2xl text-amber-800 mb-8">¡Aprende fracciones preparando deliciosas pizzas!</p>
+            <div class="bg-amber-100 p-6 rounded-2xl shadow-lg inline-block border-4 border-amber-300">
+                <h2 class="text-3xl text-amber-900 mb-2">Puntuación Máxima</h2>
+                <p id="high-score-display" class="text-5xl font-bold text-red-500">0</p>
+            </div>
+            <button id="start-button" class="button block mx-auto mt-8 bg-green-500 hover:bg-green-600 text-white text-3xl py-4 px-12 rounded-full shadow-lg border-b-4 border-green-700">¡Jugar!</button>
+        </div>
+
+        <!-- Pantalla de Juego -->
+        <div id="game-screen" class="hidden">
+            <div class="flex flex-col items-center gap-2">
+                
+                <!-- Puntuación -->
+                <div class="bg-white rounded-2xl shadow-md p-4 text-center border-2 border-gray-200 w-full max-w-sm">
+                    <h3 class="text-2xl text-amber-800">Puntuación</h3>
+                    <p id="score" class="text-4xl font-bold text-red-500">0</p>
+                </div>
+
+                <!-- Pregunta -->
+                <h2 class="text-3xl text-center text-amber-900 mt-4">¿Qué fracción de la pizza tiene pepperoni?</h2>
+                <h3 id="pizza-style-title" class="text-2xl text-center text-gray-600 font-semibold"></h3>
+
+                <!-- La Pizza -->
+                <div class="flex justify-center items-center">
+                    <canvas id="pizza-canvas" width="450" height="450"></canvas>
+                </div>
+
+                <!-- Opciones de Respuesta -->
+                <div id="choices-container" class="grid grid-cols-2 md:grid-cols-4 gap-4 w-full max-w-2xl mt-2">
+                    <!-- Las opciones se generarán aquí -->
+                </div>
+
+            </div>
+        </div>
+
+        <!-- Modal de Feedback -->
+        <div id="feedback-modal" class="fixed inset-0 bg-black bg-opacity-50 hidden modal">
+            <div class="modal-content bg-white rounded-2xl shadow-xl p-8 text-center max-w-md">
+                <h2 id="feedback-title" class="text-4xl mb-4"></h2>
+                <p id="feedback-text" class="text-xl text-gray-700 mb-6"></p>
+                <button id="next-button" class="button bg-green-500 hover:bg-green-600 text-white text-2xl py-3 px-10 rounded-full shadow-lg border-b-4 border-green-700">Siguiente Nivel</button>
+                
+                <!-- Botón para pantalla de fin de juego -->
+                 <div id="game-over-buttons" class="hidden">
+                    <p class="text-2xl mb-4">Tu puntuación: <span id="final-score" class="font-bold"></span></p>
+                     <p id="new-high-score-text" class="text-2xl text-yellow-500 font-bold hidden mb-4">¡NUEVO RÉCORD!</p>
+                    <button id="play-again-button" class="button bg-blue-500 hover:bg-blue-600 text-white text-2xl py-3 px-10 rounded-full shadow-lg border-b-4 border-blue-700">Jugar de Nuevo</button>
+                 </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // --- CONFIGURACIÓN DEL JUEGO ---
+        const canvas = document.getElementById('pizza-canvas');
+        const ctx = canvas.getContext('2d');
+
+        const startScreen = document.getElementById('start-screen');
+        const gameScreen = document.getElementById('game-screen');
+        const startButton = document.getElementById('start-button');
+        const highScoreDisplay = document.getElementById('high-score-display');
+        
+        const scoreDisplay = document.getElementById('score');
+        const choicesContainer = document.getElementById('choices-container');
+        
+        const feedbackModal = document.getElementById('feedback-modal');
+        const feedbackTitle = document.getElementById('feedback-title');
+        const feedbackText = document.getElementById('feedback-text');
+        const nextButton = document.getElementById('next-button');
+        const gameOverButtons = document.getElementById('game-over-buttons');
+        const finalScoreDisplay = document.getElementById('final-score');
+        const newHighScoreText = document.getElementById('new-high-score-text');
+        const playAgainButton = document.getElementById('play-again-button');
+
+
+        const PIZZA_RADIUS = canvas.width / 2 - 20;
+        const PIZZA_CENTER = { x: canvas.width / 2, y: canvas.height / 2 };
+
+        const PIZZA_STYLES = [
+            { name: 'Clásica', masa: '#d2a679', borde: '#f5c542', salsa: '#c93c38', borde_sombra: '#e4a11a' },
+            { name: 'Integral', masa: '#c68e5d', borde: '#ab703c', salsa: '#e54545', borde_sombra: '#89592e' },
+            { name: 'Pesto', masa: '#e0c9a6', borde: '#c9a77f', salsa: '#5a8f29', borde_sombra: '#a8865e' },
+            { name: 'Chocolate', masa: '#6b432a', borde: '#4a2d1d', salsa: '#d38350', borde_sombra: '#301d12' }
+        ];
+
+        let gameState = {
+            score: 0,
+            level: 1,
+            highScore: 0,
+            correctFraction: null, // {n: numerator, d: denominator}
+            choices: [], // Array of fractions for multiple choice
+            pizzaSlices: [], // Array of booleans to know which slices have pepperoni
+            denominators: [2, 3, 4, 6, 8],
+        };
+
+        function getCurrentPizzaStyle() {
+            const styleIndex = Math.floor((gameState.level - 1) / 5); // Cambia el estilo cada 5 niveles
+            return PIZZA_STYLES[styleIndex % PIZZA_STYLES.length];
+        }
+
+        // --- FUNCIONES DE DIBUJO ---
+        function drawPizza() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            const currentStyle = getCurrentPizzaStyle();
+            
+            // Masa
+            ctx.beginPath();
+            ctx.arc(PIZZA_CENTER.x, PIZZA_CENTER.y, PIZZA_RADIUS + 10, 0, Math.PI * 2);
+            ctx.fillStyle = currentStyle.masa;
+            ctx.fill();
+            // Borde
+            ctx.beginPath();
+            ctx.arc(PIZZA_CENTER.x, PIZZA_CENTER.y, PIZZA_RADIUS, 0, Math.PI * 2);
+            ctx.fillStyle = currentStyle.borde;
+            ctx.fill();
+            ctx.strokeStyle = currentStyle.borde_sombra;
+            ctx.lineWidth = 10;
+            ctx.stroke();
+            // Salsa
+            ctx.beginPath();
+            ctx.arc(PIZZA_CENTER.x, PIZZA_CENTER.y, PIZZA_RADIUS - 15, 0, Math.PI * 2);
+            ctx.fillStyle = currentStyle.salsa;
+            ctx.fill();
+            
+            drawSlices();
+            drawPlacedToppings();
+        }
+        
+        function drawSlices() {
+            if (!gameState.correctFraction) return;
+            const slices = gameState.correctFraction.d;
+            const sliceAngle = (2 * Math.PI) / slices;
+            const currentStyle = getCurrentPizzaStyle();
+
+            ctx.strokeStyle = currentStyle.borde;
+            ctx.lineWidth = 3;
+            for (let i = 0; i < slices; i++) {
+                ctx.beginPath();
+                ctx.moveTo(PIZZA_CENTER.x, PIZZA_CENTER.y);
+                ctx.lineTo(PIZZA_CENTER.x + PIZZA_RADIUS * Math.cos(i * sliceAngle), PIZZA_CENTER.y + PIZZA_RADIUS * Math.sin(i * sliceAngle));
+                ctx.stroke();
+            }
+        }
+        
+        function drawPlacedToppings() {
+            if (!gameState.correctFraction) return;
+            const totalSlices = gameState.correctFraction.d;
+            const sliceAngle = (2 * Math.PI) / totalSlices;
+
+            gameState.pizzaSlices.forEach((hasTopping, index) => {
+                if (hasTopping) {
+                    const middleAngle = index * sliceAngle + sliceAngle / 2;
+
+                    // Para porciones muy pequeñas, dibuja solo un pepperoni para que no se sature
+                    if (totalSlices > 8) {
+                        const dist = PIZZA_RADIUS * 0.6;
+                        const x = PIZZA_CENTER.x + dist * Math.cos(middleAngle);
+                        const y = PIZZA_CENTER.y + dist * Math.sin(middleAngle);
+                        drawPepperoni(x, y, 13);
+                        return;
+                    }
+
+                    // Dibuja 3 pepperonis en un patrón triangular para rellenar la rebanada
+                    const dist1 = PIZZA_RADIUS * 0.45;
+                    const x1 = PIZZA_CENTER.x + dist1 * Math.cos(middleAngle);
+                    const y1 = PIZZA_CENTER.y + dist1 * Math.sin(middleAngle);
+                    drawPepperoni(x1, y1, 12);
+
+                    const dist2 = PIZZA_RADIUS * 0.75;
+                    const angleOffset = sliceAngle * 0.22; // Offset para que no se salgan de la rebanada
+
+                    const x2 = PIZZA_CENTER.x + dist2 * Math.cos(middleAngle - angleOffset);
+                    const y2 = PIZZA_CENTER.y + dist2 * Math.sin(middleAngle - angleOffset);
+                    drawPepperoni(x2, y2, 12);
+
+                    const x3 = PIZZA_CENTER.x + dist2 * Math.cos(middleAngle + angleOffset);
+                    const y3 = PIZZA_CENTER.y + dist2 * Math.sin(middleAngle + angleOffset);
+                    drawPepperoni(x3, y3, 12);
+                }
+            });
+        }
+        
+        function drawPepperoni(x, y, radius = 15) {
+            ctx.beginPath();
+            ctx.arc(x, y, radius, 0, Math.PI * 2);
+            ctx.fillStyle = '#bf2a2a';
+            ctx.fill();
+        }
+        
+        // --- LÓGICA DEL JUEGO ---
+
+        function init() {
+            loadHighScore();
+            startButton.addEventListener('click', startGame);
+            playAgainButton.addEventListener('click', startGame);
+            nextButton.addEventListener('click', () => {
+                feedbackModal.classList.add('hidden');
+                gameState.level++;
+                setupLevel();
+            });
+        }
+
+        function startGame() {
+            gameState.score = 0;
+            gameState.level = 1;
+            startScreen.classList.add('hidden');
+            gameOverButtons.classList.add('hidden');
+            nextButton.classList.remove('hidden');
+            feedbackModal.classList.add('hidden');
+            gameScreen.classList.remove('hidden');
+            setupLevel();
+        }
+        
+        function setupLevel() {
+            updateDifficulty();
+            generateProblem();
+            displayChoices();
+            drawPizza();
+            updateScoreDisplay();
+
+            const pizzaStyleTitle = document.getElementById('pizza-style-title');
+            const currentStyle = getCurrentPizzaStyle();
+            pizzaStyleTitle.textContent = `Pizza ${currentStyle.name}`;
+        }
+
+        function updateDifficulty() {
+             if (gameState.level > 5 && !gameState.denominators.includes(10)) {
+                 gameState.denominators.push(10);
+             }
+             if (gameState.level > 8 && !gameState.denominators.includes(12)) {
+                 gameState.denominators.push(12);
+             }
+        }
+
+        function generateProblem() {
+            const d = gameState.denominators[Math.floor(Math.random() * gameState.denominators.length)];
+            const n = Math.floor(Math.random() * d) + 1; // Numerator between 1 and d
+
+            gameState.correctFraction = { n, d };
+            
+            // Populate which slices get pepperoni
+            let slices = new Array(d).fill(false);
+            for(let i=0; i<n; i++) {
+                slices[i] = true;
+            }
+            // Shuffle array for random placement
+            for (let i = slices.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [slices[i], slices[j]] = [slices[j], slices[i]];
+            }
+            gameState.pizzaSlices = slices;
+
+            // Generate choices
+            const choices = new Set();
+            const correctChoice = `${n}/${d}`;
+            choices.add(correctChoice);
+
+            // Add distractors until we have 4 choices
+            while (choices.size < 4) {
+                const randomDenominator = gameState.denominators[Math.floor(Math.random() * gameState.denominators.length)];
+                const randomNumerator = Math.floor(Math.random() * randomDenominator) + 1;
+                const distractor = `${randomNumerator}/${randomDenominator}`;
+                
+                if (distractor !== correctChoice) {
+                    choices.add(distractor);
+                }
+            }
+            
+            gameState.choices = Array.from(choices);
+            // Shuffle choices again
+            for (let i = gameState.choices.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [gameState.choices[i], gameState.choices[j]] = [gameState.choices[j], gameState.choices[i]];
+            }
+        }
+        
+        function displayChoices() {
+            choicesContainer.innerHTML = '';
+            gameState.choices.forEach(choice => {
+                const button = document.createElement('button');
+                button.className = 'button bg-amber-500 hover:bg-amber-600 text-white text-3xl py-4 px-6 rounded-lg shadow-lg border-b-4 border-amber-700';
+                button.textContent = choice;
+                button.addEventListener('click', () => handleChoiceClick(choice));
+                choicesContainer.appendChild(button);
+            });
+        }
+
+        function handleChoiceClick(choice) {
+            const { n, d } = gameState.correctFraction;
+            const correctChoice = `${n}/${d}`;
+            
+            if (choice === correctChoice) {
+                showFeedback(true);
+                gameState.score += 100;
+                updateScoreDisplay();
+            } else {
+                showFeedback(false);
+            }
+        }
+
+        function showFeedback(isCorrect) {
+            if (isCorrect) {
+                feedbackTitle.textContent = "¡Correcto!";
+                feedbackTitle.className = "text-4xl mb-4 text-green-500";
+                feedbackText.textContent = "¡Muy bien! Has ganado 100 puntos.";
+                nextButton.classList.remove('hidden');
+                gameOverButtons.classList.add('hidden');
+            } else {
+                const { n, d } = gameState.correctFraction;
+                feedbackTitle.textContent = "¡Ups! Respuesta Incorrecta";
+                feedbackTitle.className = "text-4xl mb-4 text-red-500";
+                feedbackText.textContent = `La respuesta correcta era ${n}/${d}. El juego ha terminado.`;
+                gameOver();
+            }
+            feedbackModal.classList.remove('hidden');
+        }
+        
+        function gameOver() {
+            nextButton.classList.add('hidden');
+            gameOverButtons.classList.remove('hidden');
+            finalScoreDisplay.textContent = gameState.score;
+            if (gameState.score > gameState.highScore) {
+                gameState.highScore = gameState.score;
+                saveHighScore();
+                newHighScoreText.classList.remove('hidden');
+            } else {
+                newHighScoreText.classList.add('hidden');
+            }
+        }
+
+        function updateScoreDisplay() {
+            scoreDisplay.textContent = gameState.score;
+        }
+        
+        function loadHighScore() {
+            const storedHighScore = localStorage.getItem('pizzeriaFrazioniHighScore');
+            if (storedHighScore) {
+                gameState.highScore = parseInt(storedHighScore, 10);
+            }
+            highScoreDisplay.textContent = gameState.highScore;
+        }
+
+        function saveHighScore() {
+            localStorage.setItem('pizzeriaFrazioniHighScore', gameState.highScore);
+            highScoreDisplay.textContent = gameState.highScore;
+        }
+        
+        // Iniciar el juego
+        init();
+    </script>
+</body>
+</html>
+
